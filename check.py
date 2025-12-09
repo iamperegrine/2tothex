@@ -22,9 +22,13 @@ def powers_of_2_crossed(old_count, new_count):
 def get_follower_count():
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        page.goto("https://x.com/turbopuffer")
-        page.wait_for_selector('a[href="/turbopuffer/verified_followers"]', timeout=15000)
+        context = browser.new_context(
+            viewport={"width": 1280, "height": 720},
+            user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        )
+        page = context.new_page()
+        page.goto("https://x.com/turbopuffer", wait_until="networkidle", timeout=60000)
+        page.wait_for_selector('a[href="/turbopuffer/verified_followers"]', timeout=30000)
         
         element = page.query_selector('a[href="/turbopuffer/verified_followers"]')
         text = element.inner_text()
