@@ -4,13 +4,12 @@
 import os
 import json
 import requests
-from playwright.sync_api import sync_playwright
 
 SLACK_WEBHOOK_URL = os.environ.get("SLACK_WEBHOOK_URL")
+X_BEARER_TOKEN = os.environ.get("X_BEARER_TOKEN")
 STATE_FILE = "last_count.json"
 
 def powers_of_2_crossed(old_count, new_count):
-    """Return list of powers of 2 crossed between old and new count."""
     crossed = []
     power = 1
     while power <= new_count:
@@ -20,22 +19,13 @@ def powers_of_2_crossed(old_count, new_count):
     return crossed
 
 def get_follower_count():
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context(
-            viewport={"width": 1280, "height": 720},
-            user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-        )
-        page = context.new_page()
-        page.goto("https://x.com/turbopuffer", wait_until="networkidle", timeout=60000)
-        page.wait_for_selector('a[href="/turbopuffer/verified_followers"]', timeout=30000)
-        
-        element = page.query_selector('a[href="/turbopuffer/verified_followers"]')
-        text = element.inner_text()
-        count = int(text.split()[0].replace(",", ""))
-        
-        browser.close()
-        return count
+    resp = requests.get(
+        "https://api.x.com/2/users/by/username/turbopuffer",
+        headers={"Authorization": f"Bearer {X_BEARER_TOKEN}"},
+        params={"user.fields": "public_metrics"}
+    )
+    resp.raise_for_status()
+    return resp.json()["data"]["public_metrics"]["followers_count"]
 
 def send_slack_notification(milestone, current):
     requests.post(SLACK_WEBHOOK_URL, json={
