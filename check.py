@@ -2,12 +2,13 @@
 """Single check for GitHub Actions - runs once per invocation."""
 
 import os
-import json
 import requests
 
 SLACK_WEBHOOK_URL = os.environ.get("SLACK_WEBHOOK_URL")
 X_BEARER_TOKEN = os.environ.get("X_BEARER_TOKEN")
-STATE_FILE = "last_count.json"
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
+GITHUB_REPOSITORY = os.environ.get("GITHUB_REPOSITORY")
+VAR_NAME = "LAST_FOLLOWER_COUNT"
 
 def powers_of_2_crossed(old_count, new_count):
     crossed = []
@@ -29,27 +30,51 @@ def get_follower_count():
 
 def send_slack_notification(milestone, current):
     requests.post(SLACK_WEBHOOK_URL, json={
-        "text": f"🎉 @turbopuffer crossed {milestone:,} followers (now at {current:,}) — that's 2^{milestone.bit_length()-1}!"
+        "text": f"📈 <https://x.com/turbopuffer|@turbopuffer> has crossed 2^{milestone.bit_length()-1} followers"
     })
 
 def load_last_count():
-    if os.path.exists(STATE_FILE):
-        with open(STATE_FILE) as f:
-            return json.load(f).get("count", 0)
-    return 0
+    """Load last count from GitHub repository variable. Returns None if not set."""
+    resp = requests.get(
+        f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/variables/{VAR_NAME}",
+        headers={"Authorization": f"Bearer {GITHUB_TOKEN}"}
+    )
+    if resp.ok:
+        return int(resp.json()["value"])
+    return None
 
 def save_last_count(count):
-    with open(STATE_FILE, "w") as f:
-        json.dump({"count": count}, f)
+    """Save count to GitHub repository variable (creates if doesn't exist)."""
+    url = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/variables/{VAR_NAME}"
+    headers = {"Authorization": f"Bearer {GITHUB_TOKEN}"}
+    payload = {"name": VAR_NAME, "value": str(count)}
+    
+    # Try to update first, create if it doesn't exist
+    resp = requests.patch(url, headers=headers, json=payload)
+    if resp.status_code == 404:
+        resp = requests.post(
+            f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/variables",
+            headers=headers,
+            json=payload
+        )
+    
+    if not resp.ok:
+        print(f"Failed to save count: {resp.status_code} {resp.text}")
+    else:
+        print(f"Saved count: {count:,}")
 
 if __name__ == "__main__":
     last_count = load_last_count()
     count = get_follower_count()
-    print(f"Last: {last_count:,} → Current: {count:,}")
     
-    crossed = powers_of_2_crossed(last_count, count)
-    for milestone in crossed:
-        print(f"🎉 Crossed {milestone:,}! Sending notification...")
-        send_slack_notification(milestone, count)
+    if last_count is None:
+        # First run - initialize cache without spamming all historical milestones
+        print(f"First run, initializing cache with count: {count:,}")
+    else:
+        print(f"Last: {last_count:,} → Current: {count:,}")
+        crossed = powers_of_2_crossed(last_count, count)
+        for milestone in crossed:
+            print(f"🎉 Crossed {milestone:,}! Sending notification...")
+            send_slack_notification(milestone, count)
     
     save_last_count(count)
