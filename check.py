@@ -19,14 +19,18 @@ def powers_of_2_crossed(old_count, new_count):
         power *= 2
     return crossed
 
-def get_follower_count():
-    resp = requests.get(
-        "https://api.x.com/2/users/by/username/turbopuffer",
-        headers={"Authorization": f"Bearer {X_BEARER_TOKEN}"},
-        params={"user.fields": "public_metrics"}
-    )
-    resp.raise_for_status()
-    return resp.json()["data"]["public_metrics"]["followers_count"]
+def get_follower_count(last_count):
+    try:
+        resp = requests.get(
+            "https://api.x.com/2/users/by/username/turbopuffer",
+            headers={"Authorization": f"Bearer {X_BEARER_TOKEN}"},
+            params={"user.fields": "public_metrics"}
+        )
+        resp.raise_for_status()
+        return resp.json()["data"]["public_metrics"]["followers_count"]
+    except:
+        print("X API rate limited")
+        return last_count
 
 def send_slack_notification(milestone, current):
     requests.post(SLACK_WEBHOOK_URL, json={
@@ -65,7 +69,7 @@ def save_last_count(count):
 
 if __name__ == "__main__":
     last_count = load_last_count()
-    count = get_follower_count()
+    count = get_follower_count(last_count)
     
     if last_count is None:
         # First run - initialize cache without spamming all historical milestones
