@@ -6,7 +6,7 @@ import requests
 
 SLACK_WEBHOOK_URL = os.environ.get("SLACK_WEBHOOK_URL")
 X_BEARER_TOKEN = os.environ.get("X_BEARER_TOKEN")
-GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
+GITHUB_TOKEN = os.environ.get("GH_PAT")
 GITHUB_REPOSITORY = os.environ.get("GITHUB_REPOSITORY")
 VAR_NAME = "LAST_FOLLOWER_COUNT"
 
