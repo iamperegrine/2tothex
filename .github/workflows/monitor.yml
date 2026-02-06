@@ -2,7 +2,7 @@ name: Monitor Turbopuffer Followers
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "0 */4 * * *"
   workflow_dispatch:
 
 permissions:
